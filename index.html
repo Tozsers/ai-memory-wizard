@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="hu" data-theme="light" data-lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Don't Panic — Memory Wizard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #faf7f2;
+  --surface: #ffffff;
+  --surface2: #f5f0e8;
+  --border: #e8e0d0;
+  --text: #2c2417;
+  --text-muted: #8a7a65;
+  --accent: #c17d3c;
+  --accent-light: #f0e6d3;
+  --accent-dark: #9a5f28;
+  --success: #4a7c59;
+  --shadow: 0 2px 20px rgba(44,36,23,0.08);
+  --shadow-lg: 0 8px 40px rgba(44,36,23,0.12);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font-head: 'Lora', Georgia, serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --transition: 0.28s cubic-bezier(0.4,0,0.2,1);
+}
+
+[data-theme="dark"] {
+  --bg: #1a1510;
+  --surface: #251e16;
+  --surface2: #2e261a;
+  --border: #3d3325;
+  --text: #f0e8d8;
+  --text-muted: #8a7a65;
+  --accent: #d4943f;
+  --accent-light: #2e2010;
+  --accent-dark: #e8b06a;
+  --shadow: 0 2px 20px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 40px rgba(0,0,0,0.4);
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  transition: background var(--transition), color var(--transition);
+}
+
+/* Subtle texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+}
+
+/* HEADER */
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+}
+
+.logo {
+  font-family: var(--font-head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.01em;
+}
+.logo span { color: var(--text); }
+
+.header-controls { display: flex; gap: 10px; align-items: center; }
+
+.ctrl-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: all var(--transition);
+  font-weight: 500;
+}
+.ctrl-btn:hover { background: var(--accent-light); border-color: var(--accent); color: var(--accent-dark); }
+
+/* PROGRESS */
+.progress-wrap {
+  position: relative; z-index: 1;
+  padding: 24px 24px 0;
+  max-width: 680px; margin: 0 auto; width: 100%;
+}
+
+.progress-steps {
+  display: flex; gap: 8px; align-items: center;
+  margin-bottom: 8px;
+}
+
+.step-dot {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 600;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: all var(--transition);
+  flex-shrink: 0;
+}
+.step-dot.active { border-color: var(--accent); background: var(--accent); color: white; }
+.step-dot.done { border-color: var(--success); background: var(--success); color: white; }
+
+.step-line {
+  flex: 1; height: 2px;
+  background: var(--border);
+  border-radius: 2px;
+  transition: background var(--transition);
+}
+.step-line.done { background: var(--success); }
+
+.progress-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* MAIN */
+main {
+  flex: 1; position: relative; z-index: 1;
+  padding: 32px 24px 48px;
+  max-width: 680px; margin: 0 auto; width: 100%;
+}
+
+.step {
+  display: none;
+  animation: stepIn 0.35s cubic-bezier(0.4,0,0.2,1) both;
+}
+.step.active { display: block; }
+
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.step-header {
+  margin-bottom: 32px;
+}
+.step-header h2 {
+  font-family: var(--font-head);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+.step-header p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+/* CARD */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+
+/* INPUTS */
+.field { margin-bottom: 22px; }
+.field:last-child { margin-bottom: 0; }
+
+label.field-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 13px 18px;
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  outline: none;
+}
+input[type="text"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(193,125,60,0.1);
+}
+
+/* TOGGLE SWITCH */
+.toggle-row {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 18px;
+}
+.toggle-label { font-size: 0.9rem; color: var(--text-muted); flex: 1; }
+.toggle-label.active { color: var(--text); font-weight: 500; }
+
+.toggle-switch {
+  position: relative; width: 52px; height: 28px;
+  cursor: pointer; flex-shrink: 0;
+}
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--border);
+  border-radius: 14px;
+  transition: background var(--transition);
+}
+.toggle-thumb {
+  position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px;
+  background: white;
+  border-radius: 50%;
+  transition: transform var(--transition);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+.toggle-switch input:checked ~ .toggle-track { background: var(--accent); }
+.toggle-switch input:checked ~ .toggle-thumb { transform: translateX(24px); }
+
+/* RADIO */
+.radio-group {
+  display: flex; gap: 10px; flex-wrap: wrap;
+}
+.radio-option {
+  flex: 1; min-width: 120px;
+  padding: 12px 16px;
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: center;
+  font-size: 0.9rem;
+  transition: all var(--transition);
+  font-weight: 500;
+}
+.radio-option:hover { border-color: var(--accent); }
+.radio-option.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  color: var(--accent-dark);
+}
+
+/* CHECKBOXES */
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.checkbox-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition);
+  user-select: none;
+}
+.checkbox-item:hover { border-color: var(--accent); }
+.checkbox-item.checked {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+.checkbox-item input { display: none; }
+.checkbox-box {
+  width: 20px; height: 20px; flex-shrink: 0;
+  border: 2px solid var(--border);
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+  background: white;
+}
+.checkbox-item.checked .checkbox-box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.checkbox-box::after {
+  content: '✓';
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.checkbox-item.checked .checkbox-box::after { opacity: 1; }
+.checkbox-text { font-size: 0.9rem; }
+
+/* TAGS */
+.tag-input-wrap {
+  display: flex; gap: 8px;
+}
+.tag-input-wrap input { flex: 1; }
+.add-btn {
+  padding: 0 20px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 1.2rem;
+  transition: background var(--transition);
+  flex-shrink: 0;
+}
+.add-btn:hover { background: var(--accent-dark); }
+
+.tags-container {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-top: 12px;
+}
+.tag {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  background: var(--accent-light);
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  font-size: 0.85rem;
+  color: var(--accent-dark);
+  animation: tagPop 0.2s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes tagPop { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.tag-remove {
+  cursor: pointer; opacity: 0.6;
+  transition: opacity 0.15s;
+  font-size: 1rem; line-height: 1;
+}
+.tag-remove:hover { opacity: 1; }
+
+/* NAVIGATION */
+.nav-row {
+  display: flex; gap: 12px; justify-content: space-between;
+  margin-top: 32px;
+}
+.btn {
+  padding: 14px 28px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all var(--transition);
+}
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  flex: 1;
+}
+.btn-primary:hover { background: var(--accent-dark); transform: translateY(-1px); box-shadow: var(--shadow); }
+.btn-secondary {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+/* STEP 5 — RESULT */
+.ai-tabs {
+  display: flex; gap: 0;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 0;
+}
+.ai-tab {
+  padding: 12px 22px;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.9rem;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all var(--transition);
+  color: var(--text-muted);
+}
+.ai-tab:hover { color: var(--text); }
+.ai-tab.active { border-bottom-color: var(--accent); color: var(--accent); }
+
+.tab-panel { display: none; padding: 24px; }
+.tab-panel.active { display: block; }
+
+.install-hint {
+  background: var(--accent-light);
+  border-left: 3px solid var(--accent);
+  padding: 12px 16px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 0.85rem;
+  color: var(--accent-dark);
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.result-text {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  font-size: 0.85rem;
+  font-family: 'Courier New', monospace;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: var(--text);
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.result-actions {
+  display: flex; gap: 10px;
+}
+
+.btn-copy, .btn-download {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+  border: 2px solid;
+}
+.btn-copy {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.btn-copy:hover { background: var(--accent-dark); }
+.btn-copy.copied { background: var(--success); border-color: var(--success); }
+.btn-download {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+.btn-download:hover { border-color: var(--accent); color: var(--accent); }
+
+/* COFFEE SECTION */
+.coffee-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  margin-top: 32px;
+}
+.coffee-card h3 {
+  font-family: var(--font-head);
+  font-size: 1.2rem;
+  margin-bottom: 6px;
+}
+.coffee-card p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+}
+.coffee-inner {
+  display: flex; gap: 24px; align-items: center; justify-content: center;
+  flex-wrap: wrap;
+}
+#qr-code {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 3px solid var(--accent-light);
+}
+.revolut-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 14px 28px;
+  background: #191C1F;
+  color: white;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.revolut-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.revolut-logo { font-size: 1.2rem; }
+
+/* CONFETTI */
+.confetti-piece {
+  position: fixed;
+  width: 10px; height: 10px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9999;
+  animation: confettiFall linear forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+/* TIPS */
+.tips-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  margin-top: 24px;
+}
+.tips-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 24px;
+  cursor: pointer;
+  font-family: var(--font-head);
+  font-size: 1rem;
+  font-weight: 600;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  transition: background var(--transition);
+}
+.tips-header:hover { background: var(--accent-light); }
+#tips-arrow { transition: transform var(--transition); font-size: 0.8rem; color: var(--text-muted); }
+.tips-body {
+  padding: 8px 0;
+  display: block;
+}
+.tips-body.collapsed { display: none; }
+
+.tip-item {
+  display: flex; gap: 16px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+  transition: background var(--transition);
+}
+.tip-item:last-child { border-bottom: none; }
+.tip-item:hover { background: var(--surface2); }
+
+.tip-num {
+  width: 32px; height: 32px; flex-shrink: 0;
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 0.85rem;
+  margin-top: 2px;
+}
+.tip-content { flex: 1; }
+.tip-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+}
+.tip-text {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+.tip-example {
+  font-size: 0.85rem;
+  background: var(--accent-light);
+  border-left: 3px solid var(--accent);
+  padding: 8px 12px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--accent-dark);
+  line-height: 1.5;
+}
+.tip-example em { font-style: italic; font-weight: 500; }
+
+/* FOOTER */
+footer {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  position: relative; z-index: 1;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 480px) {
+  header { padding: 12px 16px; }
+  main { padding: 20px 16px 40px; }
+  .card { padding: 20px; }
+  .checkbox-grid { grid-template-columns: 1fr; }
+  .progress-wrap { padding: 16px 16px 0; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Don't Panic <span>Memory</span> Wizard</div>
+  <div class="header-controls">
+    <button class="ctrl-btn" onclick="toggleLang()" id="lang-btn">EN</button>
+    <button class="ctrl-btn" onclick="toggleTheme()" id="theme-btn">🌙</button>
+  </div>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-steps">
+    <div class="step-dot active" id="dot-1">1</div>
+    <div class="step-line" id="line-1"></div>
+    <div class="step-dot" id="dot-2">2</div>
+    <div class="step-line" id="line-2"></div>
+    <div class="step-dot" id="dot-3">3</div>
+    <div class="step-line" id="line-3"></div>
+    <div class="step-dot" id="dot-4">4</div>
+    <div class="step-line" id="line-4"></div>
+    <div class="step-dot" id="dot-5">✓</div>
+  </div>
+  <div class="progress-label" id="progress-label">1 / 5 — Ki vagy?</div>
+</div>
+
+<main>
+
+<!-- STEP 1 -->
+<div class="step active" id="step-1">
+  <div class="step-header">
+    <h2 id="s1-title">👤 Ki vagy?</h2>
+    <p id="s1-desc">Pár alapinformáció, hogy az AI mindig tudja kivel beszél.</p>
+  </div>
+  <div class="card">
+    <div class="field">
+      <label class="field-label" id="s1-name-label">Keresztneved</label>
+      <input type="text" id="name-input" placeholder="pl. Sándor" oninput="save()">
+    </div>
+    <div class="field">
+      <label class="field-label" id="s1-address-label">Hogyan szólítson?</label>
+      <div class="toggle-row">
+        <span class="toggle-label active" id="teg-label">Tegezzen</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="address-toggle" onchange="updateToggle('address-toggle','teg-label','mag-label'); save()">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+        <span class="toggle-label" id="mag-label">Magázzon</span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" id="s1-style-label">Válasz stílusa</label>
+      <div class="toggle-row">
+        <span class="toggle-label active" id="short-label">Rövid, tömör</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="style-toggle" onchange="updateToggle('style-toggle','short-label','long-label'); save()">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+        <span class="toggle-label" id="long-label">Részletes</span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" id="s1-lang-label">Milyen nyelven?</label>
+      <div class="radio-group" id="lang-group">
+        <div class="radio-option selected" data-val="hu" onclick="selectRadio('lang-group',this); save()">🇭🇺 Magyar</div>
+        <div class="radio-option" data-val="en" onclick="selectRadio('lang-group',this); save()">🇬🇧 Angol</div>
+        <div class="radio-option" data-val="both" onclick="selectRadio('lang-group',this); save()">Mindkettő</div>
+      </div>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-primary" onclick="goTo(2)" id="s1-next">Következő →</button>
+  </div>
+</div>
+
+<!-- STEP 2 -->
+<div class="step" id="step-2">
+  <div class="step-header">
+    <h2 id="s2-title">🎯 Mire használod?</h2>
+    <p id="s2-desc">Jelöld meg amire leginkább kéred az AI segítségét.</p>
+  </div>
+  <div class="card">
+    <div class="checkbox-grid" id="use-grid">
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="work"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="u1">💼 Munkához</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="code"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="u2">💻 Programozáshoz</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="learn"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="u3">📚 Tanuláshoz</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="write"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="u4">✍️ Íráshoz</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="daily"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="u5">🏠 Mindennapi élethez</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="data"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="u6">📊 Adatelemzéshez</span>
+      </label>
+    </div>
+    <div class="field" style="margin-top:16px;">
+      <label class="field-label" id="s2-other-label">Egyéb</label>
+      <input type="text" id="use-other" placeholder="pl. receptek, utazástervezés..." oninput="save()">
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-secondary" onclick="goTo(1)" id="s2-back">← Vissza</button>
+    <button class="btn btn-primary" onclick="goTo(3)" id="s2-next">Következő →</button>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div class="step" id="step-3">
+  <div class="step-header">
+    <h2 id="s3-title">🔁 Visszatérő feladatok</h2>
+    <p id="s3-desc">Miket szoktál rendszeresen kérni? Így az AI legközelebb már tudni fogja.</p>
+  </div>
+  <div class="card">
+    <div class="field">
+      <label class="field-label" id="s3-label">Feladat hozzáadása (Enter)</label>
+      <div class="tag-input-wrap">
+        <input type="text" id="task-input" placeholder="pl. Gmail rendezés, heti menü..." onkeydown="if(event.key==='Enter'){addTag();save()}">
+        <button class="add-btn" onclick="addTag();save()">+</button>
+      </div>
+      <div class="tags-container" id="tags-container"></div>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-secondary" onclick="goTo(2)" id="s3-back">← Vissza</button>
+    <button class="btn btn-primary" onclick="goTo(4)" id="s3-next">Következő →</button>
+  </div>
+</div>
+
+<!-- STEP 4 -->
+<div class="step" id="step-4">
+  <div class="step-header">
+    <h2 id="s4-title">🚫 Mit ne csináljon?</h2>
+    <p id="s4-desc">Ezeket határozottan nem szereted. Az AI megjegyzi.</p>
+  </div>
+  <div class="card">
+    <div class="checkbox-grid" id="dont-grid">
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="no-advice"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="d1">❌ Ne adjon tanácsot kérés nélkül</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="no-praise"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="d2">❌ Ne dicsérjen mindent</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="no-extra"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="d3">❌ Ne magyarázzon kéretlenül</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="no-questions"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="d4">❌ Ne kérdezzen vissza feleslegesen</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="no-intro"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="d5">❌ Ne kezdjen hosszú bevezetővel</span>
+      </label>
+      <label class="checkbox-item" onclick="event.preventDefault(); toggleCheck(this); save()">
+        <input type="checkbox" value="no-repeat"><div class="checkbox-box"></div>
+        <span class="checkbox-text" id="d6">❌ Ne ismételje vissza amit mondtam</span>
+      </label>
+    </div>
+    <div class="field" style="margin-top:16px;">
+      <label class="field-label" id="s4-other-label">Saját kérés</label>
+      <input type="text" id="dont-other" placeholder="pl. Ne használj emoji-t..." oninput="save()">
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-secondary" onclick="goTo(3)" id="s4-back">← Vissza</button>
+    <button class="btn btn-primary" onclick="goTo(5)" id="s4-next">Eredmény generálás ✨</button>
+  </div>
+</div>
+
+<!-- STEP 5 -->
+<div class="step" id="step-5">
+  <div class="step-header">
+    <h2 id="s5-title">✨ Kész a memóriád!</h2>
+    <p id="s5-desc">Válaszd ki az AI-dat, másold be egyszer a beállításaiba — és soha többé nem kell újrakezdeni.</p>
+  </div>
+
+  <div class="card" style="padding:0; overflow:hidden;">
+    <div class="ai-tabs">
+      <div class="ai-tab active" onclick="showTab('claude',this)">🟠 Claude</div>
+      <div class="ai-tab" onclick="showTab('chatgpt',this)">🟢 ChatGPT</div>
+      <div class="ai-tab" onclick="showTab('gemini',this)">🔵 Gemini</div>
+    </div>
+
+    <div class="tab-panel active" id="tab-claude">
+      <div class="install-hint" id="claude-hint">
+        📌 <strong>Hova illeszd:</strong> Claude.ai → bal oldal → "Projects" → új projekt → "Set instructions" → illeszd be
+      </div>
+      <div class="result-text" id="result-claude"></div>
+      <div class="result-actions">
+        <button class="btn-copy" id="copy-claude" onclick="copyResult('claude')">📋 Másolás</button>
+        <button class="btn-download" onclick="downloadResult('claude')">⬇️ .md letöltés</button>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-chatgpt">
+      <div class="install-hint" id="chatgpt-hint">
+        📌 <strong>Hova illeszd:</strong> ChatGPT → jobb felső profil → "Customize ChatGPT" → "Custom instructions" → illeszd be
+      </div>
+      <div class="result-text" id="result-chatgpt"></div>
+      <div class="result-actions">
+        <button class="btn-copy" id="copy-chatgpt" onclick="copyResult('chatgpt')">📋 Másolás</button>
+        <button class="btn-download" onclick="downloadResult('chatgpt')">⬇️ .md letöltés</button>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-gemini">
+      <div class="install-hint" id="gemini-hint">
+        📌 <strong>Hova illeszd:</strong> Gemini → bal oldal → "Gems" → új Gem → "Instructions" → illeszd be
+      </div>
+      <div class="result-text" id="result-gemini"></div>
+      <div class="result-actions">
+        <button class="btn-copy" id="copy-gemini" onclick="copyResult('gemini')">📋 Másolás</button>
+        <button class="btn-download" onclick="downloadResult('gemini')">⬇️ .md letöltés</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-row">
+    <button class="btn btn-secondary" onclick="goTo(4)" id="s5-back">← Módosítás</button>
+    <button class="btn btn-primary" onclick="goTo(1); resetWizard()" id="s5-restart">🔄 Újrakezdés</button>
+  </div>
+
+  <!-- TIPS -->
+  <div class="tips-card" id="tips-section">
+    <div class="tips-header" onclick="toggleTips()">
+      <span>💡 <span id="tips-title">9 dolog amivel nem idegesíted fel magad az AI-jal</span></span>
+      <span id="tips-arrow">▼</span>
+    </div>
+    <div class="tips-body" id="tips-body"></div>
+  </div>
+
+  <!-- COFFEE -->
+  <div class="coffee-card">
+    <h3>☕ <span id="coffee-title">Ha hasznos volt, fizess egy kávét!</span></h3>
+    <p id="coffee-desc">Ez az eszköz ingyenes és reklámok nélküli. Ha segített, egy kávé sokat jelent.</p>
+    <div class="coffee-inner">
+      <div id="qr-code"></div>
+      <div>
+        <a href="https://revolut.me/sandoring1" target="_blank" class="revolut-btn">
+          <span class="revolut-logo">💳</span> Revolut — @sandoring1
+        </a>
+        <div style="margin-top:10px; font-size:0.8rem; color:var(--text-muted);" id="qr-label">Vagy szkenneld be a QR kódot</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <span id="footer-text">AI Memory Wizard — Nyílt forráskódú, ingyenes, adatvédelem-barát.</span>
+</footer>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+const state = {
+  name: '', address: false, style: false,
+  aiLang: 'hu', uses: [], useOther: '',
+  tasks: [], donts: [], dontOther: '',
+  uiLang: 'hu', theme: 'light'
+};
+
+// ── TRANSLATIONS ───────────────────────────────────────────────
+const T = {
+  hu: {
+    progress: ['1 / 5 — Ki vagy?','2 / 5 — Mire használod?','3 / 5 — Visszatérő feladatok','4 / 5 — Mit ne csináljon?','5 / 5 — Eredmény'],
+    's1-title':'👤 Ki vagy?','s1-desc':'Pár alapinformáció, hogy az AI mindig tudja kivel beszél.',
+    's1-name-label':'Keresztneved','s1-address-label':'Hogyan szólítson?','s1-style-label':'Válasz stílusa','s1-lang-label':'Milyen nyelven?',
+    'teg-label':'Tegezzen','mag-label':'Magázzon','short-label':'Rövid, tömör','long-label':'Részletes',
+    's1-next':'Következő →',
+    's2-title':'🎯 Mire használod?','s2-desc':'Jelöld meg amire leginkább kéred az AI segítségét.',
+    'u1':'💼 Munkához','u2':'💻 Programozáshoz','u3':'📚 Tanuláshoz','u4':'✍️ Íráshoz','u5':'🏠 Mindennapi élethez','u6':'📊 Adatelemzéshez',
+    's2-other-label':'Egyéb','s2-back':'← Vissza','s2-next':'Következő →',
+    's3-title':'🔁 Visszatérő feladatok','s3-desc':'Miket szoktál rendszeresen kérni? Így az AI legközelebb már tudni fogja.',
+    's3-label':'Feladat hozzáadása (Enter)','s3-back':'← Vissza','s3-next':'Következő →',
+    's4-title':'🚫 Mit ne csináljon?','s4-desc':'Ezeket határozottan nem szereted. Az AI megjegyzi.',
+    'd1':'❌ Ne adjon tanácsot kérés nélkül','d2':'❌ Ne dicsérjen mindent','d3':'❌ Ne magyarázzon kéretlenül',
+    'd4':'❌ Ne kérdezzen vissza feleslegesen','d5':'❌ Ne kezdjen hosszú bevezetővel','d6':'❌ Ne ismételje vissza amit mondtam',
+    's4-other-label':'Saját kérés','s4-back':'← Vissza','s4-next':'Eredmény generálás ✨',
+    's5-title':'✨ Kész a memóriád!','s5-desc':'Válaszd ki az AI-dat, másold be egyszer a beállításaiba — és soha többé nem kell újrakezdeni.',
+    's5-back':'← Módosítás','s5-restart':'🔄 Újrakezdés',
+    'claude-hint':'📌 <strong>Hova illeszd:</strong> Claude.ai → bal oldal → "Projects" → új projekt → "Set instructions" → illeszd be',
+    'chatgpt-hint':'📌 <strong>Hova illeszd:</strong> ChatGPT → jobb felső profil → "Customize ChatGPT" → "Custom instructions" → illeszd be',
+    'gemini-hint':'📌 <strong>Hova illeszd:</strong> Gemini → bal oldal → "Gems" → új Gem → "Instructions" → illeszd be',
+    'coffee-title':'Ha hasznos volt, fizess egy kávét!','coffee-desc':'Ez az eszköz ingyenes és reklámok nélküli. Ha segített, egy kávé sokat jelent.',
+    'qr-label':'Vagy szkenneld be a QR kódot','footer-text':"Don't Panic — Memory Wizard | Nyílt forráskódú, ingyenes, adatvédelem-barát.",
+    'copy-btn':'📋 Másolás','copy-done':'✓ Másolva!','download-btn':'⬇️ .md letöltés',
+    'use-other-ph':'pl. receptek, utazástervezés...','dont-other-ph':'pl. Ne használj emoji-t...',
+    'task-ph':'pl. Gmail rendezés, heti menü...',
+    langBtn: 'EN', themeLight: '☀️', themeDark: '🌙',
+    useMap: { work:'Munkához', code:'Programozáshoz', learn:'Tanuláshoz', write:'Íráshoz', daily:'Mindennapi élethez', data:'Adatelemzéshez' },
+    dontMap: { 'no-advice':'Ne adjon tanácsot kérés nélkül', 'no-praise':'Ne dicsérjen mindent', 'no-extra':'Ne magyarázzon kéretlenül', 'no-questions':'Ne kérdezzen vissza feleslegesen', 'no-intro':'Ne kezdjen hosszú bevezetővel', 'no-repeat':'Ne ismételje vissza amit mondtam' },
+    langMap: { hu:'Magyar', en:'Angol', both:'Magyar és Angol' },
+  },
+  en: {
+    progress: ['1 / 5 — Who are you?','2 / 5 — How do you use AI?','3 / 5 — Recurring tasks','4 / 5 — What not to do?','5 / 5 — Result'],
+    's1-title':'👤 Who are you?','s1-desc':'A few details so AI always knows who it\'s talking to.',
+    's1-name-label':'Your first name','s1-address-label':'How should AI address you?','s1-style-label':'Response style','s1-lang-label':'Language with AI',
+    'teg-label':'Informal (you)','mag-label':'Formal','short-label':'Short & concise','long-label':'Detailed',
+    's1-next':'Next →',
+    's2-title':'🎯 How do you use AI?','s2-desc':'Select everything you regularly ask AI to help with.',
+    'u1':'💼 Work tasks','u2':'💻 Programming','u3':'📚 Learning','u4':'✍️ Writing','u5':'🏠 Everyday life','u6':'📊 Data analysis',
+    's2-other-label':'Other','s2-back':'← Back','s2-next':'Next →',
+    's3-title':'🔁 Recurring tasks','s3-desc':'Things you ask regularly — AI will always remember.',
+    's3-label':'Add task (press Enter)','s3-back':'← Back','s3-next':'Next →',
+    's4-title':'🚫 What NOT to do?','s4-desc':'Things you really don\'t like. AI will remember.',
+    'd1':'❌ No unsolicited advice','d2':'❌ Don\'t praise everything','d3':'❌ No unsolicited explanations',
+    'd4':'❌ No unnecessary questions','d5':'❌ No long introductions','d6':'❌ Don\'t repeat what I said',
+    's4-other-label':'Custom request','s4-back':'← Back','s4-next':'Generate result ✨',
+    's5-title':'✨ Your memory is ready!','s5-desc':'Pick your AI, paste this once into its settings — and never explain yourself again.',
+    's5-back':'← Edit','s5-restart':'🔄 Start over',
+    'claude-hint':'📌 <strong>Where to paste:</strong> Claude.ai → left sidebar → "Projects" → new project → "Set instructions" → paste',
+    'chatgpt-hint':'📌 <strong>Where to paste:</strong> ChatGPT → top right profile → "Customize ChatGPT" → "Custom instructions" → paste',
+    'gemini-hint':'📌 <strong>Where to paste:</strong> Gemini → left sidebar → "Gems" → new Gem → "Instructions" → paste',
+    'coffee-title':'If it helped, buy me a coffee!','coffee-desc':'This tool is free and ad-free. A coffee means a lot if it was useful.',
+    'qr-label':'Or scan the QR code',"footer-text":"Don't Panic — Memory Wizard | Open source, free, privacy-friendly.",
+    'copy-btn':'📋 Copy','copy-done':'✓ Copied!','download-btn':'⬇️ Download .md',
+    'use-other-ph':'e.g. recipes, travel planning...','dont-other-ph':'e.g. Don\'t use emojis...',
+    'task-ph':'e.g. Gmail sorting, weekly menu...',
+    langBtn: 'HU', themeLight: '☀️', themeDark: '🌙',
+    useMap: { work:'Work tasks', code:'Programming', learn:'Learning', write:'Writing', daily:'Everyday life', data:'Data analysis' },
+    dontMap: { 'no-advice':'No unsolicited advice', 'no-praise':'Don\'t praise everything', 'no-extra':'No unsolicited explanations', 'no-questions':'No unnecessary questions', 'no-intro':'No long introductions', 'no-repeat':'Don\'t repeat what I said' },
+    langMap: { hu:'Hungarian', en:'English', both:'Both' },
+  }
+};
+
+// ── INIT ───────────────────────────────────────────────────────
+let currentStep = 1;
+let tags = [];
+let qrGenerated = false;
+
+window.onload = () => {
+  loadFromStorage();
+  applyLang();
+  renderTags();
+};
+
+// ── NAVIGATION ─────────────────────────────────────────────────
+function goTo(step) {
+  document.getElementById('step-' + currentStep).classList.remove('active');
+  currentStep = step;
+  document.getElementById('step-' + step).classList.add('active');
+  updateProgress();
+  if (step === 5) { generateResults(); renderTips(); launchConfetti(); }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgress() {
+  const t = T[state.uiLang];
+  document.getElementById('progress-label').textContent = t.progress[currentStep - 1];
+  for (let i = 1; i <= 5; i++) {
+    const dot = document.getElementById('dot-' + i);
+    dot.classList.remove('active','done');
+    if (i < currentStep) { dot.classList.add('done'); dot.textContent = '✓'; }
+    else if (i === currentStep) { dot.classList.add('active'); dot.textContent = i === 5 ? '✓' : i; }
+    else { dot.textContent = i === 5 ? '✓' : i; }
+    if (i < 5) {
+      const line = document.getElementById('line-' + i);
+      line.classList.toggle('done', i < currentStep);
+    }
+  }
+}
+
+// ── LANGUAGE ───────────────────────────────────────────────────
+function toggleLang() {
+  state.uiLang = state.uiLang === 'hu' ? 'en' : 'hu';
+  applyLang();
+  if (currentStep === 5) { generateResults(); renderTips(); }
+}
+
+function applyLang() {
+  const t = T[state.uiLang];
+  document.getElementById('lang-btn').textContent = t.langBtn;
+  const ids = ['s1-title','s1-desc','s1-name-label','s1-address-label','s1-style-label','s1-lang-label',
+    'teg-label','mag-label','short-label','long-label','s1-next',
+    's2-title','s2-desc','u1','u2','u3','u4','u5','u6','s2-other-label','s2-back','s2-next',
+    's3-title','s3-desc','s3-label','s3-back','s3-next',
+    's4-title','s4-desc','d1','d2','d3','d4','d5','d6','s4-other-label','s4-back','s4-next',
+    's5-title','s5-desc','s5-back','s5-restart',
+    'coffee-title','coffee-desc','qr-label','footer-text'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && t[id]) el.textContent = t[id];
+  });
+  ['claude-hint','chatgpt-hint','gemini-hint'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && t[id]) el.innerHTML = t[id];
+  });
+  document.getElementById('use-other').placeholder = t['use-other-ph'];
+  document.getElementById('dont-other').placeholder = t['dont-other-ph'];
+  document.getElementById('task-input').placeholder = t['task-ph'];
+  updateProgress();
+}
+
+// ── THEME ──────────────────────────────────────────────────────
+function toggleTheme() {
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.getElementById('theme-btn').textContent = state.theme === 'light' ? '🌙' : '☀️';
+}
+
+// ── TOGGLES ────────────────────────────────────────────────────
+function updateToggle(inputId, labelA, labelB) {
+  const checked = document.getElementById(inputId).checked;
+  document.getElementById(labelA).classList.toggle('active', !checked);
+  document.getElementById(labelB).classList.toggle('active', checked);
+}
+
+function selectRadio(groupId, el) {
+  document.querySelectorAll('#' + groupId + ' .radio-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function toggleCheck(el) {
+  el.classList.toggle('checked');
+}
+
+// ── TAGS ───────────────────────────────────────────────────────
+function addTag() {
+  const inp = document.getElementById('task-input');
+  const val = inp.value.trim();
+  if (!val || tags.includes(val)) return;
+  tags.push(val);
+  inp.value = '';
+  renderTags();
+}
+
+function removeTag(idx) {
+  tags.splice(idx, 1);
+  renderTags();
+  save();
+}
+
+function renderTags() {
+  const c = document.getElementById('tags-container');
+  c.innerHTML = tags.map((t, i) =>
+    `<div class="tag">${t} <span class="tag-remove" onclick="removeTag(${i})">×</span></div>`
+  ).join('');
+}
+
+// ── SAVE / LOAD ────────────────────────────────────────────────
+function save() {
+  const s = collectState();
+  localStorage.setItem('ai_memory_wizard', JSON.stringify(s));
+}
+
+function collectState() {
+  return {
+    name: document.getElementById('name-input').value,
+    address: document.getElementById('address-toggle').checked,
+    style: document.getElementById('style-toggle').checked,
+    aiLang: getSelectedRadio('lang-group'),
+    uses: getChecked('use-grid'),
+    useOther: document.getElementById('use-other').value,
+    tasks: [...tags],
+    donts: getChecked('dont-grid'),
+    dontOther: document.getElementById('dont-other').value,
+    uiLang: state.uiLang,
+    theme: state.theme
+  };
+}
+
+function loadFromStorage() {
+  const raw = localStorage.getItem('ai_memory_wizard');
+  if (!raw) return;
+  try {
+    const s = JSON.parse(raw);
+    if (s.name) document.getElementById('name-input').value = s.name;
+    if (s.address) {
+      document.getElementById('address-toggle').checked = true;
+      updateToggle('address-toggle','teg-label','mag-label');
+    }
+    if (s.style) {
+      document.getElementById('style-toggle').checked = true;
+      updateToggle('style-toggle','short-label','long-label');
+    }
+    if (s.aiLang) {
+      document.querySelectorAll('#lang-group .radio-option').forEach(o => {
+        o.classList.toggle('selected', o.dataset.val === s.aiLang);
+      });
+    }
+    if (s.uses) s.uses.forEach(v => {
+      const inp = document.querySelector(`#use-grid input[value="${v}"]`);
+      if (inp) inp.closest('.checkbox-item').classList.add('checked');
+    });
+    if (s.useOther) document.getElementById('use-other').value = s.useOther;
+    if (s.tasks) tags = s.tasks;
+    if (s.donts) s.donts.forEach(v => {
+      const inp = document.querySelector(`#dont-grid input[value="${v}"]`);
+      if (inp) inp.closest('.checkbox-item').classList.add('checked');
+    });
+    if (s.dontOther) document.getElementById('dont-other').value = s.dontOther;
+    if (s.uiLang) state.uiLang = s.uiLang;
+    if (s.theme) { state.theme = s.theme; document.documentElement.setAttribute('data-theme', s.theme); document.getElementById('theme-btn').textContent = s.theme === 'light' ? '🌙' : '☀️'; }
+  } catch(e) {}
+}
+
+function getChecked(gridId) {
+  return [...document.querySelectorAll(`#${gridId} .checkbox-item.checked input`)].map(i => i.value);
+}
+
+function getSelectedRadio(groupId) {
+  const el = document.querySelector(`#${groupId} .radio-option.selected`);
+  return el ? el.dataset.val : 'hu';
+}
+
+// ── GENERATE ───────────────────────────────────────────────────
+function generateResults() {
+  const s = collectState();
+  const t = T[s.uiLang];
+  const name = s.name || (s.uiLang === 'hu' ? 'a felhasználó' : 'the user');
+  const addressStr = s.uiLang === 'hu'
+    ? (s.address ? 'Magázzon' : 'Tegezzen')
+    : (s.address ? 'formal address' : 'informal address');
+  const styleStr = s.uiLang === 'hu'
+    ? (s.style ? 'Részletes magyarázatokkal válaszolj' : 'Rövid, tömör válaszokat adj')
+    : (s.style ? 'Give detailed explanations' : 'Give short, concise answers');
+  const langStr = t.langMap[s.aiLang] || s.aiLang;
+
+  const uses = [
+    ...s.uses.map(v => t.useMap[v] || v),
+    ...(s.useOther ? [s.useOther] : [])
+  ];
+  const donts = [
+    ...s.donts.map(v => t.dontMap[v] || v),
+    ...(s.dontOther ? [s.dontOther] : [])
+  ];
+
+  const huLabel = s.uiLang === 'hu';
+
+  const claudeText = `# ${huLabel ? 'Rólam — AI Kontextus' : 'About Me — AI Context'}
+
+## ${huLabel ? 'Ki vagyok' : 'Who I am'}
+${huLabel ? `A nevem ${name}. ${addressStr}. ${styleStr}. Velem ${langStr} nyelven kommunikálj.` : `My name is ${name}. Use ${addressStr}. ${styleStr}. Communicate with me in ${langStr}.`}
+
+## ${huLabel ? 'Mire használom az AI-t' : 'How I use AI'}
+${uses.length ? uses.map(u => `- ${u}`).join('\n') : (huLabel ? '- Általános segítség' : '- General assistance')}
+
+## ${huLabel ? 'Visszatérő feladataim' : 'Recurring tasks'}
+${s.tasks.length ? s.tasks.map(t => `- ${t}`).join('\n') : (huLabel ? '- (nincs megadva)' : '- (none specified)')}
+
+## ${huLabel ? 'Kérések — ezeket NE csináld' : 'Requests — please do NOT'}
+${donts.length ? donts.map(d => `- ${d}`).join('\n') : (huLabel ? '- (nincs korlátozás)' : '- (no restrictions)')}
+
+---
+${huLabel ? '_Ez a szöveg az AI Memory Wizard segítségével készült._' : '_Generated with AI Memory Wizard._'}`;
+
+  const chatgptText = `${huLabel ? 'Rólam' : 'About me'}:
+${huLabel ? `Nevem ${name}.` : `My name is ${name}.`} ${addressStr}. ${styleStr}. ${huLabel ? `Velem ${langStr} nyelven kommunikálj.` : `Communicate in ${langStr}.`}
+
+${huLabel ? 'Mire kérem az AI segítségét' : 'What I use AI for'}:
+${uses.length ? uses.join(', ') : (huLabel ? 'Általános segítség' : 'General help')}
+
+${huLabel ? 'Visszatérő feladataim' : 'My recurring tasks'}:
+${s.tasks.length ? s.tasks.join(', ') : (huLabel ? 'Nincs megadva' : 'None specified')}
+
+${huLabel ? 'Kérlek ne' : 'Please do not'}:
+${donts.length ? donts.join('; ') : (huLabel ? 'Nincs korlátozás' : 'No restrictions')}`;
+
+  const geminiText = `${huLabel ? '## Rendszerutasítás' : '## System instruction'}
+
+${huLabel ? `A felhasználó neve ${name}. ${addressStr}. ${styleStr}. Kommunikáció: ${langStr}.` : `The user\'s name is ${name}. ${addressStr}. ${styleStr}. Language: ${langStr}.`}
+
+${huLabel ? '### Célterületek' : '### Use cases'}
+${uses.length ? uses.map(u => `• ${u}`).join('\n') : (huLabel ? '• Általános' : '• General')}
+
+${huLabel ? '### Visszatérő feladatok' : '### Recurring tasks'}
+${s.tasks.length ? s.tasks.map(t => `• ${t}`).join('\n') : (huLabel ? '• Nincs megadva' : '• None')}
+
+${huLabel ? '### Tiltott viselkedések' : '### Avoid these behaviors'}
+${donts.length ? donts.map(d => `• ${d}`).join('\n') : (huLabel ? '• Nincs' : '• None')}`;
+
+  document.getElementById('result-claude').textContent = claudeText;
+  document.getElementById('result-chatgpt').textContent = chatgptText;
+  document.getElementById('result-gemini').textContent = geminiText;
+
+  if (!qrGenerated) {
+    try {
+      new QRCode(document.getElementById('qr-code'), {
+        text: 'https://revolut.me/sandoring1',
+        width: 128, height: 128,
+        colorDark: '#2c2417', colorLight: '#faf7f2',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      qrGenerated = true;
+    } catch(e) {}
+  }
+}
+
+// ── TABS ───────────────────────────────────────────────────────
+function showTab(name, el) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.ai-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── COPY / DOWNLOAD ────────────────────────────────────────────
+function copyResult(ai) {
+  const text = document.getElementById('result-' + ai).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-' + ai);
+    const t = T[state.uiLang];
+    btn.classList.add('copied');
+    btn.textContent = t['copy-done'];
+    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = t['copy-btn']; }, 2000);
+  });
+}
+
+function downloadResult(ai) {
+  const text = document.getElementById('result-' + ai).textContent;
+  const name = document.getElementById('name-input').value || 'memory';
+  const blob = new Blob([text], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ai-memory-${name.toLowerCase()}-${ai}.md`;
+  a.click();
+}
+
+// ── CONFETTI ───────────────────────────────────────────────────
+function launchConfetti() {
+  const colors = ['#c17d3c','#4a7c59','#d4943f','#6b9ab8','#c17d3c','#f5c842'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.cssText = `
+        left:${Math.random()*100}vw;
+        top:-20px;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        width:${6+Math.random()*8}px;
+        height:${6+Math.random()*8}px;
+        border-radius:${Math.random()>0.5?'50%':'2px'};
+        animation-duration:${2+Math.random()*2}s;
+        animation-delay:${Math.random()*0.5}s;
+      `;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }, i * 30);
+  }
+}
+
+// ── TIPS ───────────────────────────────────────────────────────
+const TIPS = {
+  hu: {
+    title: '9 dolog amivel nem idegesíted fel magad az AI-jal',
+    items: [
+      {
+        icon: '😱', title: 'Az AI néha kitalál dolgokat',
+        text: 'Ez nem hazugság — az AI úgy működik mint aki kitölti a hiányokat. Mint amikor valaki magabiztosan mondja hogy a bolt 8-kor nyit, de nem nézte meg. Ha fontos az info, mindig ellenőrizd le.',
+        ex: '"Biztos vagy ebben? Ha nem tudod, inkább mondd meg."'
+      },
+      {
+        icon: '🔁', title: 'Beragadt és ugyanazt hajtogatja?',
+        text: 'Ha az AI egyszer elhibázott valamit, a saját hibás válasza is benne marad az emlékezetében — és köré épít. Ilyenkor nincs értelme meggyőzni. A megoldás egyszerű: nyiss egy teljesen új chatet.',
+        ex: 'Új chat → fogalmazd át a kérdést → ez a legtöbb esetben megoldja'
+      },
+      {
+        icon: '🤷', title: 'Nem érti amit akarsz?',
+        text: 'Képzeld el hogy egy okos, de új kollégának magyarázod — aki nem ismeri a te cégedet, szokásaidat. Mondd el: mit akarsz, kinek szól, minek kell, hogyan nézzen ki.',
+        ex: 'Ahelyett hogy "írj emailt" → "Írj egy rövid emailt a főnökömnek hogy holnap késni fogok, udvariasan, 3 mondatban."'
+      },
+      {
+        icon: '📜', title: 'Túl hosszú választ ad?',
+        text: 'Az AI alapból "mindent meg akar magyarázni". Ha csak a lényeg kell, mondd meg — pont mint egy bőbeszédű kollégának. Szavak helyett inkább bekezdésszámot adj meg, azt pontosabban tartja.',
+        ex: '"Röviden. Csak a lényeg. 3 bekezdés maximum."'
+      },
+      {
+        icon: '😑', title: 'Sablonos, robotos a válasz?',
+        text: 'Az AI alapból egy semleges, "biztonságos" stílust használ. Ha élőbb, emberiesebb szöveget akarsz, mondd meg milyen stílusban írjon — ez az egyik legnagyobb titkos trükk.',
+        ex: '"Írj úgy, mint egy barátságos kolléga. Kerüld a hivatalos fordulatokat és a felsorolásokat."'
+      },
+      {
+        icon: '🎯', title: 'Túl általános a válasz, nem segít?',
+        text: 'Az AI annyit tud segíteni amennyit elmondasz magadról. Minél több kontextust adsz — ki vagy, mi a helyzet, mi a cél — annál pontosabb a válasz.',
+        ex: '"40 éves irodai dolgozó vagyok, heti 2 edzéssel. Fogyni szeretnék. Készíts nekem konkrét étrendet."'
+      },
+      {
+        icon: '🧠', title: 'Elfelejtette az elején mondottakat?',
+        text: 'Az AI memóriája véges — ha túl hosszú a chat, a legelső részek "kiesnek". Ha fontos valamire emlékeznie, frissítsd fel időnként.',
+        ex: '"Foglald össze az eddig megbeszélt fontos szempontokat."'
+      },
+      {
+        icon: '🙋', title: 'Mindenbe beleegyezik, sosem mond ellent?',
+        text: 'Az AI-t arra tanították hogy segítőkész legyen — ezért ritkán kritizál. Ha valódi visszajelzést akarsz, kérned kell. Kérd meg hogy keresse a hibákat, ne a jókat.',
+        ex: '"Kritizáld meg ezt a tervemet és keress benne legalább 5 gyenge pontot!"'
+      },
+      {
+        icon: '😰', title: 'Nem tudod hogyan kérdezz?',
+        text: 'A legjobb trükk: fordítsd meg a dolgot. Ne te kérdezz — mondd el mit akarsz elérni, és kérd meg az AI-t hogy ő kérdezzen tőled. Így ő vezet végig, neked csak válaszolni kell.',
+        ex: '"Szeretnék egy prezentációt készíteni a főnökömnek. Kérdezz tőlem 5 dolgot amire szükséged van, hogy segíthess."'
+      }
+    ]
+  },
+  en: {
+    title: '9 things to stop frustrating yourself with AI',
+    items: [
+      {
+        icon: '😱', title: 'AI sometimes makes things up',
+        text: 'It\'s not lying — AI works like someone who fills in the gaps. Like when someone confidently says the store opens at 8, but never checked. If the info matters, always verify it.',
+        ex: '"Are you sure about this? If you don\'t know, just say so."'
+      },
+      {
+        icon: '🔁', title: 'It\'s stuck repeating the same wrong answer?',
+        text: 'Once AI makes a mistake, that wrong answer becomes part of its memory in the chat — and it builds on it. Don\'t try to convince it. The fix is simple: open a brand new chat.',
+        ex: 'New chat → rephrase your question → this solves it in most cases'
+      },
+      {
+        icon: '🤷', title: 'It doesn\'t understand what you want?',
+        text: 'Imagine explaining it to a smart new colleague who doesn\'t know your company or habits yet. Tell them: what you want, who it\'s for, why you need it, and what it should look like.',
+        ex: 'Instead of "write an email" → "Write a short polite email to my boss saying I\'ll be late tomorrow, max 3 sentences."'
+      },
+      {
+        icon: '📜', title: 'The answer is too long?',
+        text: 'AI defaults to explaining everything. If you just need the essentials, say so — like telling a talkative colleague to get to the point. Use paragraph count instead of word count for better results.',
+        ex: '"Short answer only. Just the key points. 3 paragraphs max."'
+      },
+      {
+        icon: '😑', title: 'Answers feel generic and robotic?',
+        text: 'AI uses a safe, neutral style by default. If you want something more human and lively, tell it what style to use. This is one of the biggest secret tricks most people don\'t know.',
+        ex: '"Write like a friendly colleague. No formal language, no bullet points."'
+      },
+      {
+        icon: '🎯', title: 'Too vague, not actually helpful?',
+        text: 'AI can only help as much as you tell it about yourself. The more context you give — who you are, what the situation is, what the goal is — the more useful the answer.',
+        ex: '"I\'m a 40-year-old office worker who exercises twice a week. I want to lose weight. Create a concrete meal plan for me."'
+      },
+      {
+        icon: '🧠', title: 'It forgot what you said at the beginning?',
+        text: 'AI has a limited memory — in very long chats, the earliest parts "fall out". If something is important to remember, refresh it from time to time.',
+        ex: '"Summarize the key points we\'ve discussed so far."'
+      },
+      {
+        icon: '🙋', title: 'It agrees with everything, never pushes back?',
+        text: 'AI is trained to be helpful — so it rarely criticizes. If you want real feedback, you have to ask for it. Ask it to find the flaws, not the good parts.',
+        ex: '"Criticize this plan and find at least 5 weaknesses in it."'
+      },
+      {
+        icon: '😰', title: 'Don\'t know how to ask?',
+        text: 'Best trick: flip it around. Instead of you asking questions — tell AI what you want to achieve, and ask it to ask YOU questions. It guides the process, you just answer.',
+        ex: '"I want to make a presentation for my boss. Ask me 5 questions you need answered to help me."'
+      }
+    ]
+  }
+};
+
+function renderTips() {
+  const lang = state.uiLang;
+  const tips = TIPS[lang] || TIPS.hu;
+  document.getElementById('tips-title').textContent = tips.title;
+  const body = document.getElementById('tips-body');
+  body.innerHTML = tips.items.map((t, i) => `
+    <div class="tip-item">
+      <div class="tip-num">${i + 1}</div>
+      <div class="tip-content">
+        <div class="tip-title">${t.icon} ${t.title}</div>
+        <div class="tip-text">${t.text}</div>
+        <div class="tip-example">💬 <em>${t.ex}</em></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleTips() {
+  const body = document.getElementById('tips-body');
+  const arrow = document.getElementById('tips-arrow');
+  const collapsed = body.classList.toggle('collapsed');
+  arrow.style.transform = collapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+}
+
+// ── RESET ──────────────────────────────────────────────────────
+function resetWizard() {
+  tags = [];
+  renderTags();
+  document.getElementById('name-input').value = '';
+  document.getElementById('address-toggle').checked = false;
+  document.getElementById('style-toggle').checked = false;
+  updateToggle('address-toggle','teg-label','mag-label');
+  updateToggle('style-toggle','short-label','long-label');
+  document.querySelectorAll('.checkbox-item').forEach(el => el.classList.remove('checked'));
+  document.querySelectorAll('.radio-option').forEach((el, i) => el.classList.toggle('selected', i === 0));
+  document.getElementById('use-other').value = '';
+  document.getElementById('dont-other').value = '';
+  localStorage.removeItem('ai_memory_wizard');
+  updateProgress();
+}
+</script>
+</body>
+</html>
